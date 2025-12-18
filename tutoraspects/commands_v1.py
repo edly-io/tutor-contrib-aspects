@@ -18,17 +18,66 @@ from tutoraspects.asset_command_helpers import (
 
 
 @click.command()
-@click.option("-c", "--config_file", default="./xapi-db-load-config.yaml")
-def load_xapi_test_data(config_file) -> list[tuple[str, str]]:
+@click.option(
+    "-c",
+    "--config_file",
+    default="./xapi-db-load-config.yaml",
+    help="Path to the xapi-db-load config file.",
+)
+@click.option(
+    "--start_date",
+    default=None,
+    help="Start date for data generation (YYYY-MM-DD). If not provided, defaults to the first day of the current month.",
+)
+@click.option(
+    "--end_date",
+    default=None,
+    help="End date for data generation (YYYY-MM-DD). If not provided, defaults to the last day of the current month.",
+)
+@click.option(
+    "--auto_monthly",
+    is_flag=True,
+    default=False,
+    help="Automatically use the current month's date range. This is useful for monthly scheduled runs.",
+)
+@click.option(
+    "--course_id",
+    default=None,
+    help="Specific course_id to use for all generated data (e.g., 'course-v1:edX+DemoX+Demo_Course'). If not provided, xapi-db-load will generate random course IDs.",
+)
+def load_xapi_test_data(config_file, start_date, end_date, auto_monthly, course_id) -> list[tuple[str, str]]:
     """
     Job that loads bogus test xAPI data to ClickHouse via Ralph.
+    
+    For monthly runs, use --auto_monthly to automatically generate data for the current month.
+    Each monthly run will add new data without overwriting existing data.
+    
+    Use --course_id to specify a fixed course_id for all generated data (e.g., 'course-v1:edX+DemoX+Demo_Course').
+    If not provided, xapi-db-load will generate random course IDs.
     """
+    date_args = []
+    if auto_monthly:
+        date_args.append("--auto_monthly")
+    else:
+        if start_date:
+            date_args.append(f"--start_date")
+            date_args.append(start_date)
+        if end_date:
+            date_args.append(f"--end_date")
+            date_args.append(end_date)
+    
+    if course_id:
+        date_args.append(f"--course_id")
+        date_args.append(course_id)
+    
+    date_args_str = " ".join(date_args) if date_args else ""
+    
     return [
         (
             "aspects",
             "echo 'Running script...' && "
             "cd /app/aspects/scripts/ && "
-            f"bash clickhouse-demo-xapi-data.sh {config_file} && "
+            f"bash clickhouse-demo-xapi-data.sh '{config_file}' {date_args_str} && "
             "echo 'Done!';",
         ),
     ]
